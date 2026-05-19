@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post-Harvest Respiration Rate & Derivatives Tracker</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2e7d32;
+            --primary-light: #e8f5e9;
+            --accent: #d32f2f;
+            --dark: #263238;
+            --light: #f8f9fa;
+            --border: #cfd8dc;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            line-height: 1.6;
+            color: var(--dark);
+            background-color: #f0f4f1;
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 2px solid var(--primary-light);
+            padding-bottom: 20px;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            color: var(--primary);
+            margin: 0 0 10px 0;
+            font-size: 1.8rem;
+        }
+
+        .meta-tag {
+            background: var(--primary-light);
+            color: var(--primary);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            display: inline-block;
+        }
+
+        .math-box {
+            background: var(--light);
+            border-left: 4px solid var(--primary);
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 0 8px 8px 0;
+        }
+
+        .math-formula {
+            font-family: "Courier New", Courier, monospace;
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #1b5e20;
+            margin: 5px 0;
+        }
+
+        .chart-wrapper {
+            position: relative;
+            margin: 30px 0;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: #ffffff;
+        }
+
+        .instruction {
+            text-align: center;
+            font-style: italic;
+            color: #616161;
+            margin-top: -10px;
+            font-size: 0.9rem;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            margin-top: 25px;
+        }
+
+        @media (min-width: 768px) {
+            .dashboard {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .card {
+            background: var(--light);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 20px;
+        }
+
+        .card h3 {
+            margin-top: 0;
+            color: var(--primary);
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 8px;
+        }
+
+        .metric {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: var(--dark);
+            margin: 10px 0;
+        }
+
+        .explanation-text {
+            font-size: 0.95rem;
+            color: #455a64;
+        }
+
+        .highlight-positive {
+            color: var(--accent);
+        }
+
+        .highlight-negative {
+            color: #0288d1;
+        }
+
+        .highlight-stable {
+            color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Berangan Banana Post-Harvest Respiration Analyzer</h1>
+        <div class="meta-tag">Food Security (SFM) & Bioscience Analytics</div>
+    </header>
+
+    <p><strong>Context:</strong> Managing post-harvest shelf-life is critical to reducing food waste in Malaysian supply chains. This simulator models the respiration rate of local <em>Pisang Berangan</em> at room temperature ($28^\circ\text{C}$) over a 72-hour window. Click anywhere on the curve to calculate the exact mathematical rate of change and see its bioscience management meaning.</p>
+
+    <div class="math-box">
+        <div><strong>Respiration Model:</strong></div>
+        <div class="math-formula">f(x) = -0.0012x³ + 0.12x² - 2.8x + 45</div>
+        <div style="margin-top: 10px;"><strong>First Derivative (Rate of Acceleration):</strong></div>
+        <div class="math-formula">f'(x) = -0.0036x² + 0.24x - 2.8</div>
+        <small style="color: #555;">Where <em>x</em> = hours since cold chain exit; <em>f(x)</em> = mg CO₂/kg·hr.</small>
+    </div>
+
+    <div class="chart-wrapper">
+        <canvas id="respirationChart"></canvas>
+    </div>
+    <p class="instruction">💡 Click directly on any data point along the line grid above to inspect that specific time.</p>
+
+    <div class="dashboard">
+        <div class="card">
+            <h3>Selected Time Point Data</h3>
+            <div id="time-display" class="metric">Select a point...</div>
+            <div id="rate-display" class="explanation-text">Click on the chart line above to evaluate the exact derivative.</div>
+        </div>
+        <div class="card">
+            <h3>Supply Chain Action Plan</h3>
+            <div id="action-display" class="explanation-text">Real-time optimization recommendation will generate here based on the derivative value.</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Generate realistic mathematical data points using the cubic function
+    const labels = [];
+    const dataPoints = [];
+    
+    for (let x = 0; x <= 72; x += 2) {
+        labels.push(x);
+        // f(x) = -0.0012*x^3 + 0.12*x^2 - 2.8*x + 45
+        const y = (-0.0012 * Math.pow(x, 3)) + (0.12 * Math.pow(x, 2)) - (2.8 * x) + 45;
+        dataPoints.push(parseFloat(y.toFixed(2)));
+    }
+
+    // Function formulas for calculation engine
+    function getOriginalValue(x) {
+        return (-0.0012 * Math.pow(x, 3)) + (0.12 * Math.pow(x, 2)) - (2.8 * x) + 45;
+    }
+
+    function getDerivativeValue(x) {
+        // f'(x) = -0.0036*x^2 + 0.24*x - 2.8
+        return (-0.0036 * Math.pow(x, 2)) + (0.24 * x) - 2.8;
+    }
+
+    // Setup Chart.js
+    const ctx = document.getElementById('respirationChart').getContext('2d');
+    const respirationChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'Respiration Rate (mg CO₂/kg·hr)',
+                data: dataPoints,
+                borderColor: '#2e7d32',
+                backgroundColor: 'rgba(46, 125, 50, 0.1)',
+                borderWidth: 3,
+                tension: 0.3,
+                pointRadius: 4,
+                pointHoverRadius: 8,
+                pointHoverBackgroundColor: '#d32f2f',
+                fill: true
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            aspectRatio: 2,
+            animation: {
+                duration: 1500,
+                easing: 'easeOutQuart'
+            },
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Hours Post-Cold Chain Exit (hrs)',
+                        font: { weight: 'bold' }
+                    }
+                },
+                y: {
+                    title: {
+                        display: true,
+                        text: 'CO₂ Production Rate (mg/kg·hr)',
+                        font: { weight: 'bold' }
+                    },
+                    suggestedMin: 20,
+                    suggestedMax: 100
+                }
+            },
+            plugins: {
+                tooltip: {
+                    callbacks: {
+                        footer: function() {
+                            return 'Click point to calculate f\'(x)';
+                        }
+                    }
+                }
+            },
+            // Handle clicking events safely
+            onClick: (event, activeElements) => {
+                if (activeElements.length > 0) {
+                    const index = activeElements[0].index;
+                    const xValue = labels[index];
+                    updateAnalysis(xValue);
+                }
+            }
+        }
+    });
+
+    // Handle updates and layman bioscience interpretations
+    function updateAnalysis(x) {
+        const fx = getOriginalValue(x).toFixed(2);
+        const fPrimeX = getDerivativeValue(x).toFixed(3);
+        
+        document.getElementById('time-display').innerHTML = `${x} Hours`;
+        
+        let rateColorClass = "highlight-stable";
+        let laymanExplanation = "";
+        let actionPlan = "";
+
+        if (fPrimeX > 0.1) {
+            rateColorClass = "highlight-positive";
+            laymanExplanation = `The derivative <strong class="${rateColorClass}">f'(x) = +${fPrimeX}</strong> is positive. This means respiration speed is <strong>accelerating rapidly</strong>. The banana is waking up metabolically and consuming its own sugars at an increasing rate.`;
+            actionPlan = `⚠️ <strong>Critical Logistics Alert:</strong> Fruit is entering its prime ripening window. If transporting long-distance inside Malaysia (e.g., Kelantan to KL), immediately flush the container atmosphere with nitrogen gas or lower temperatures to $13^\\circ\\text{C}$ to retard this chemical acceleration.`;
+        } else if (fPrimeX < -0.1) {
+            rateColorClass = "highlight-negative";
+            laymanExplanation = `The derivative <strong class="${rateColorClass}">f'(x) = ${fPrimeX}</strong> is negative. Respiration is <strong>slowing down</strong>. However, this is not because the fruit is preserved—it is because the tissue cells are beginning to expire and decay.`;
+            actionPlan = `🛑 <strong>Quality Threshold Reached:</strong> Fruit has passed peak ripeness (over-ripe/senescent). High risk of mechanical bruising and fungal decay. This batch must be routed immediately to local wet markets for rapid sale or diverted into processing industries (e.g., banana puree, commercial baking chips).`;
+        } else {
+            rateColorClass = "highlight-stable";
+            
+            if (x > 30 && x < 50) {
+                // Near the Peak
+                laymanExplanation = `The derivative <strong class="${rateColorClass}">f'(x) = ${fPrimeX}</strong> is very close to zero ($f'(x) \\approx 0$). You found the <strong>Climacteric Peak</strong>. At this exact local maximum point, the rate of change pauses right before changing directions.`;
+                actionPlan = `🎯 <strong>Optimal Consumption / Processing Target:</strong> The fruit has achieved maximum organoleptic quality (ideal sweetness and yellow color). Excellent window for processing into value-added retail food products.`;
+            } else {
+                // Initial baseline phase
+                laymanExplanation = `The derivative <strong class="${rateColorClass}">f'(x) = ${fPrimeX}</strong> is low. Respiration changes are <strong>stable</strong>. The fruit remains in a quiet green state.`;
+                actionPlan = `✅ <strong>Safe Window:</strong> Stable conditions. Standard atmospheric logistics are safe for now, but monitor total hours to prevent natural transition into the high-acceleration curve zone.`;
+            }
+        }
+
+        let fullDataHtml = `
+            <strong>Respiration Rate f(x):</strong> ${fx} mg CO₂/kg·hr<br><br>
+            <strong>Derivative Rate of Change f'(x):</strong> ${fPrimeX} (mg CO₂/kg·hr) per hour<br><br>
+            <p>${laymanExplanation}</p>
+        `;
+        
+        document.getElementById('rate-display').innerHTML = fullDataHtml;
+        document.getElementById('action-display').innerHTML = actionPlan;
+    }
+
+    // Default load state at 24 hours to prime user interaction
+    window.onload = function() {
+        updateAnalysis(24);
+    };
+</script>
+
+</body>
+</html>
